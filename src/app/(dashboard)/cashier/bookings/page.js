@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { apiRequest } from '@/services/api'
+import { useListParams } from '@/hooks/useListParams'
 import { Loader2, AlertCircle, Plus, Search, RefreshCw, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { format } from 'date-fns'
 
@@ -16,12 +17,13 @@ export default function CashierBookingsPage() {
   const [error, setError] = useState(null)
   const [actionLoading, setActionLoading] = useState(null)
 
-  const [searchQuery, setSearchQuery] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [dateFilter, setDateFilter] = useState('')
+  // Page and filters live in the URL, so Back from a booking returns to the same page
+  const { page, getParam, setParams } = useListParams()
+  const search = getParam('search')
+  const statusFilter = getParam('status') || 'all'
+  const dateFilter = getParam('date')
+  const [searchQuery, setSearchQuery] = useState(search)
 
-  // 🔥 Pagination state
-  const [page, setPage] = useState(1)
   const limit = 10
   const [total, setTotal] = useState(0)
 
@@ -34,7 +36,7 @@ export default function CashierBookingsPage() {
       // 🔥 FIX: proper URL with pagination + filters (server-side)
       let url = `/bookings?page=${page}&limit=${limit}`
       if (hotelId)                    url += `&hotel=${hotelId}`
-      if (searchQuery)                url += `&search=${encodeURIComponent(searchQuery)}`
+      if (search)                     url += `&search=${encodeURIComponent(search)}`
       if (statusFilter !== 'all')     url += `&status=${statusFilter}`
       if (dateFilter)                 url += `&checkInFrom=${dateFilter}`
 
@@ -42,31 +44,34 @@ export default function CashierBookingsPage() {
 
       // 🔥 FIX: backend sends res.data (array) + res.pagination.totalItems
       const data = Array.isArray(res.data) ? res.data : []
+      const totalItems = res.pagination?.totalItems ?? res.pagination?.total ?? data.length
       setBookings(data)
-      setTotal(res.pagination?.totalItems ?? res.pagination?.total ?? data.length)
+      setTotal(totalItems)
     } catch (err) {
       setError('Failed to load bookings')
     } finally {
       setLoading(false)
     }
-  }, [hotelId, page, limit, searchQuery, statusFilter, dateFilter])
+  }, [hotelId, page, limit, search, statusFilter, dateFilter])
 
   useEffect(() => { fetchBookings() }, [fetchBookings])
 
-  // Reset to page 1 on filter change
-  useEffect(() => { setPage(1) }, [searchQuery, statusFilter, dateFilter])
-
-  // Debounce search
+  // Page no longer exists (e.g. bookings removed): go to the last one
   useEffect(() => {
-    const t = setTimeout(fetchBookings, 500)
+    const lastPage = Math.ceil(total / limit)
+    if (!loading && total > 0 && page > lastPage) setParams({ page: lastPage })
+  }, [loading, total, page, limit, setParams])
+
+  // Search text goes to the URL (and the API) once typing stops
+  useEffect(() => {
+    if (searchQuery === search) return
+    const t = setTimeout(() => setParams({ search: searchQuery }), 500)
     return () => clearTimeout(t)
-  }, [searchQuery])
+  }, [searchQuery, search, setParams])
 
   const clearFilters = () => {
     setSearchQuery('')
-    setStatusFilter('all')
-    setDateFilter('')
-    setPage(1)
+    setParams({ search: '', status: '', date: '' })
   }
 
   const hasActiveFilters = searchQuery || statusFilter !== 'all' || dateFilter
@@ -143,7 +148,7 @@ export default function CashierBookingsPage() {
 
           <select
             value={statusFilter}
-            onChange={e => setStatusFilter(e.target.value)}
+            onChange={e => setParams({ status: e.target.value === 'all' ? '' : e.target.value })}
             className="text-black p-3 border rounded-lg"
           >
             <option value="all">All Status</option>
@@ -159,7 +164,7 @@ export default function CashierBookingsPage() {
           <input
             type="date"
             value={dateFilter}
-            onChange={e => setDateFilter(e.target.value)}
+            onChange={e => setParams({ date: e.target.value })}
             className="text-black p-3 border rounded-lg"
           />
 
@@ -283,7 +288,7 @@ export default function CashierBookingsPage() {
                   </div>
                   <div className="flex items-center gap-3">
                     <button
-                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      onClick={() => setParams({ page: Math.max(1, page - 1) })}
                       disabled={page === 1}
                       className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 disabled:opacity-40 transition text-sm font-medium"
                     >
@@ -293,7 +298,7 @@ export default function CashierBookingsPage() {
                       Page {page} of {totalPages || 1}
                     </span>
                     <button
-                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      onClick={() => setParams({ page: Math.min(totalPages, page + 1) })}
                       disabled={page >= totalPages}
                       className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-200 rounded-lg hover:bg-gray-100 disabled:opacity-40 transition text-sm font-medium"
                     >

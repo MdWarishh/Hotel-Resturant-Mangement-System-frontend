@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { apiRequest } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
+import { useListParams } from '@/hooks/useListParams';
 import { 
   Plus, Loader2, Search, RefreshCw, X, 
   ChevronLeft, ChevronRight, Calendar, 
@@ -20,13 +21,15 @@ export default function BookingsPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // Page and filters live in the URL, so Back from a booking returns to the same page
+  const { page, getParam, setParams } = useListParams();
+  const search = getParam('search');
+  const statusFilter = getParam('status');
+  const paymentFilter = getParam('payment');
+  const dateFrom = getParam('from');
+  const dateTo = getParam('to');
+  const [searchTerm, setSearchTerm] = useState(search);
 
-  const [page, setPage] = useState(1);
   const [limit] = useState(10); // 🔥 FIX 1: was 20 → now 10 per page
   const [total, setTotal] = useState(0);
 
@@ -46,7 +49,7 @@ export default function BookingsPage() {
     setLoading(true);
 
     let url = `/bookings?hotel=${hotelId}&page=${page}&limit=${limit}`;
-    if (searchTerm)    url += `&search=${encodeURIComponent(searchTerm)}`;
+    if (search)        url += `&search=${encodeURIComponent(search)}`;
     if (statusFilter)  url += `&status=${statusFilter}`;
     if (paymentFilter) url += `&paymentStatus=${paymentFilter}`;
     if (dateFrom)      url += `&checkInFrom=${dateFrom}`;
@@ -86,18 +89,22 @@ export default function BookingsPage() {
     } finally {
       setLoading(false);
     }
-  }, [hotelId, page, limit, searchTerm, statusFilter, paymentFilter, dateFrom, dateTo]);
+  }, [hotelId, page, limit, search, statusFilter, paymentFilter, dateFrom, dateTo]);
 
   useEffect(() => { fetchBookings(); }, [fetchBookings]);
 
-  // Reset to page 1 when filters change
-  useEffect(() => { setPage(1); }, [searchTerm, statusFilter, paymentFilter, dateFrom, dateTo]);
-
-  // Debounce search
+  // Page no longer exists (e.g. bookings removed): go to the last one
   useEffect(() => {
-    const t = setTimeout(fetchBookings, 500);
+    const lastPage = Math.ceil(total / limit);
+    if (!loading && total > 0 && page > lastPage) setParams({ page: lastPage });
+  }, [loading, total, page, limit, setParams]);
+
+  // Search text goes to the URL (and the API) once typing stops
+  useEffect(() => {
+    if (searchTerm === search) return;
+    const t = setTimeout(() => setParams({ search: searchTerm }), 500);
     return () => clearTimeout(t);
-  }, [searchTerm]);
+  }, [searchTerm, search, setParams]);
 
   const handleCheckIn = async (id) => {
     setActionLoading(id);
@@ -135,8 +142,8 @@ export default function BookingsPage() {
   };
 
   const clearFilters = () => {
-    setSearchTerm(''); setStatusFilter(''); setPaymentFilter('');
-    setDateFrom(''); setDateTo(''); setPage(1);
+    setSearchTerm('');
+    setParams({ search: '', status: '', payment: '', from: '', to: '' });
   };
 
   const totalPages = Math.ceil(total / limit);
@@ -238,7 +245,7 @@ export default function BookingsPage() {
                 className="w-full pl-14 pr-6 py-4 bg-gray-50 border border-transparent focus:border-teal-500 rounded-2xl text-base outline-none" />
             </div>
           </div>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}
+          <select value={statusFilter} onChange={(e) => setParams({ status: e.target.value })}
             className="px-6 py-4 bg-gray-50 border border-transparent focus:border-teal-500 rounded-2xl text-sm outline-none min-w-[160px]">
             <option value="">All Status</option>
             <option value="pending">Pending</option>
@@ -249,16 +256,16 @@ export default function BookingsPage() {
             <option value="cancelled">Cancelled</option>
             <option value="no_show">No Show</option>
           </select>
-          <select value={paymentFilter} onChange={(e) => setPaymentFilter(e.target.value)}
+          <select value={paymentFilter} onChange={(e) => setParams({ payment: e.target.value })}
             className="px-6 py-4 bg-gray-50 border border-transparent focus:border-teal-500 rounded-2xl text-sm outline-none min-w-[160px]">
             <option value="">All Payment</option>
             <option value="pending">Pending</option>
             <option value="partially_paid">Partially Paid</option>
             <option value="paid">Paid</option>
           </select>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)}
+          <input type="date" value={dateFrom} onChange={(e) => setParams({ from: e.target.value })}
             className="px-6 py-4 bg-gray-50 border border-transparent focus:border-teal-500 rounded-2xl text-sm outline-none" />
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)}
+          <input type="date" value={dateTo} onChange={(e) => setParams({ to: e.target.value })}
             className="px-6 py-4 bg-gray-50 border border-transparent focus:border-teal-500 rounded-2xl text-sm outline-none" />
           {(searchTerm || statusFilter || paymentFilter || dateFrom || dateTo) && (
             <button onClick={clearFilters}
@@ -363,7 +370,7 @@ export default function BookingsPage() {
                 </div>
                 <div className="flex items-center gap-3">
                   <button
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                    onClick={() => setParams({ page: Math.max(1, page - 1) })}
                     disabled={page === 1}
                     className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 disabled:opacity-40 transition-all text-sm font-medium"
                   >
@@ -373,7 +380,7 @@ export default function BookingsPage() {
                     Page {page} of {totalPages || 1}
                   </span>
                   <button
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                    onClick={() => setParams({ page: Math.min(totalPages, page + 1) })}
                     disabled={page >= totalPages}
                     className="flex items-center gap-1 px-4 py-2 bg-white border border-gray-200 rounded-xl hover:bg-gray-100 disabled:opacity-40 transition-all text-sm font-medium"
                   >
