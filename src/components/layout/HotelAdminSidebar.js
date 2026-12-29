@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
+import { USER_ROLES } from '@/utils/constants';
 import {
   LayoutDashboard,
   DoorOpen,
@@ -38,6 +40,7 @@ const menu = [
     name: 'Staff',
     href: '/hotel-admin/staff',
     icon: Users,
+    adminOnly: true,
   },
   {
     name: 'Inventory',
@@ -55,12 +58,14 @@ const menu = [
     icon: BarChart3,
   },
   { name: 'QR Code', icon: QrCode, href: '/hotel-admin/qr-code' },
-  { name: 'Settings', icon: Settings, href: '/hotel-admin/settings' },
+  { name: 'Settings', icon: Settings, href: '/hotel-admin/settings', adminOnly: true },
 ];
 
 export default function HotelAdminSidebar() {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
+  const { user } = useAuth();
+  const visibleMenu = menu.filter((item) => !item.adminOnly || user?.role === USER_ROLES.HOTEL_ADMIN);
 
   const isActive = (href) => {
     if (href === '/hotel-admin') {
@@ -106,7 +111,7 @@ export default function HotelAdminSidebar() {
 
         {/* NAVIGATION */}
         <nav className="mt-6 space-y-1 px-4">
-          {menu.map((item) => {
+          {visibleMenu.map((item) => {
             const active = isActive(item.href);
             return (
               <Link

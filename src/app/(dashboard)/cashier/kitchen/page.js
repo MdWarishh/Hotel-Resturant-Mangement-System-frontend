@@ -157,10 +157,6 @@ export default function CashierKitchenPage() {
     }
   }
 
-  const handlePrintChit = (orderId) => {
-    window.open(`/api/pos/orders/${orderId}/kot`, '_blank')
-  }
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900">
@@ -312,7 +308,6 @@ export default function CashierKitchenPage() {
                 key={order._id}
                 order={order}
                 onUpdateStatus={handleUpdateStatus}
-                onPrintChit={handlePrintChit}
               />
             ))}
           </div>
@@ -346,7 +341,7 @@ function StatCard({ icon, label, value, color }) {
 }
 
 // Order Card
-function OrderCard({ order, onUpdateStatus, onPrintChit }) {
+function OrderCard({ order, onUpdateStatus }) {
   const getOrderTypeIcon = () => {
     if (order.tableNumber) return <Users className="h-4 w-4" />
     if (order.room) return <BedDouble className="h-4 w-4" />

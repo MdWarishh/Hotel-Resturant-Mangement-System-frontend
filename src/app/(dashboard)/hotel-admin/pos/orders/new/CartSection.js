@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import PaymentModal from '@/components/cashier/PaymentModal';
 import KotPrintButton from '@/app/(dashboard)/cashier/KotPrintButton/page';
+import { openOrderInvoice } from '@/utils/invoice';
 
 export default function CartSection({ onOrderSuccess, requirePayment = true, existingOrderId = null, existingOrderMeta = null,  onFinishAddingItems = null,   
   onItemsAdded = null,    }) {
@@ -28,14 +29,12 @@ export default function CartSection({ onOrderSuccess, requirePayment = true, exi
   const [addRoundsCount, setAddRoundsCount] = useState(0);
   const [addSuccessMsg, setAddSuccessMsg] = useState(null);
 
-const finalizeOrderSuccess = (orderData, wasHeld = false) => {
+const finalizeOrderSuccess = (result, wasHeld = false) => {
+  const orderData = result?.order || result; // PaymentModal returns { order }
   if (!orderData?._id) return;
 
   if (!wasHeld) {
-    const token = localStorage.getItem('token');
-    const baseUrl = 'http://localhost:5000';
-    const pdfUrl = `${baseUrl}/api/pos/orders/${orderData._id}/invoice/pdf?token=${token}`;
-    window.open(pdfUrl, '_blank');
+    openOrderInvoice(orderData._id);
   }
 
   resetOrder();
@@ -147,7 +146,7 @@ const handlePaymentSuccess = (updatedOrder) => {
   setShowPayment(false); 
   setCreatedOrder(null); 
   resetOrder(); 
-  window.open(`/api/pos/orders/${updatedOrder._id}/invoice/pdf`, '_blank');
+  openOrderInvoice((updatedOrder?.order || updatedOrder)._id);
 };
 
   const handlePaymentCancel = () => {
@@ -470,7 +469,7 @@ const handlePaymentSuccess = (updatedOrder) => {
             </p>
             <div className="space-y-4">
               <button
-                onClick={() => window.open(`/api/pos/orders/new/${createdOrder._id}/invoice/pdf`, '_blank')}
+                onClick={() => openOrderInvoice(createdOrder._id)}
                 className="w-full py-3 bg-[rgb(0,173,181)] text-white rounded-lg hover:bg-[rgb(0,173,181)]/90 flex items-center justify-center gap-2 font-medium"
               >
                 <Printer className="h-5 w-5" />

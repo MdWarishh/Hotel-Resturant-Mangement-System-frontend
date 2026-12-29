@@ -52,10 +52,8 @@ export const AuthProvider = ({ children }) => {
         router.push('/super-admin');
         break;
       case USER_ROLES.HOTEL_ADMIN:
+      case USER_ROLES.MANAGER: // same panel, limited menu
         router.push('/hotel-admin');
-        break;
-      case USER_ROLES.MANAGER:
-        router.push('/manager');
         break;
       case USER_ROLES.CASHIER:
         router.push('/cashier');

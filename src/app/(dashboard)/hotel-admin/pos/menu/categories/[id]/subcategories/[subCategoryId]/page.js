@@ -26,11 +26,6 @@ export default function SubCategoryDetailPage() {
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [saveError, setSaveError] = useState(null)
 
-  // Authorization guard
-  if (!user || !['hotel_admin', 'manager', 'super_admin'].includes(user.role)) {
-    return <div className="p-8 text-red-600">Unauthorized</div>
-  }
-
   useEffect(() => {
     if (!categoryId || !subCategoryId) return
     loadData()
@@ -152,10 +147,15 @@ export default function SubCategoryDetailPage() {
 
     try {
       await apiRequest(`/pos/subcategories/${subCategoryId}`, { method: 'DELETE' })
-      router.push(`/hotel-admin/pos/categories/${categoryId}`)
+      router.push(`/hotel-admin/pos/menu/categories/${categoryId}`)
     } catch (err) {
       alert('Failed to delete: ' + (err.response?.data?.message || err.message))
     }
+  }
+
+  // Authorization guard (after all hooks)
+  if (!user || !['hotel_admin', 'manager', 'super_admin'].includes(user.role)) {
+    return <div className="p-8 text-red-600">Unauthorized</div>
   }
 
   if (loading) {
@@ -174,7 +174,7 @@ export default function SubCategoryDetailPage() {
           <h2 className="text-2xl font-bold mb-2">Error</h2>
           <p className="text-gray-600 dark:text-gray-400 mb-6">{error || 'Sub-category not found'}</p>
           <Link
-            href={`/hotel-admin/pos/categories/${categoryId}`}
+            href={`/hotel-admin/pos/menu/categories/${categoryId}`}
             className="inline-flex items-center gap-2 px-6 py-3 bg-[rgb(0,173,181)] text-white rounded-lg hover:bg-[rgb(0,173,181)]/90"
           >
             <ArrowLeft className="h-5 w-5" />

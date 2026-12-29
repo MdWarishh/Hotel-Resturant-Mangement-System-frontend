@@ -36,7 +36,7 @@ export default function ReportsOverviewPage() {
 
       setStats({
         totalRevenue: revenueRes.data?.totals?.totalRevenue || 0,
-        occupancyRate: occupancyRes.data?.averageOccupancy || 0,
+        occupancyRate: occupancyRes.data?.summary?.averageOccupancy || 0,
         totalSales: salesRes.data?.totals?.totalSales || 0,
         totalTransactions: inventoryRes.data?.summary?.totalTransactions || 0,
       })

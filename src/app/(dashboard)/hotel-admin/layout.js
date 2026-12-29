@@ -8,12 +8,14 @@ import HotelAdminSidebar from '@/components/layout/HotelAdminSidebar';
 import Topbar from '@/components/layout/Topbar';
 import { Loader2 } from 'lucide-react';
 
+const ALLOWED_ROLES = [USER_ROLES.HOTEL_ADMIN, USER_ROLES.MANAGER];
+
 export default function HotelAdminLayout({ children }) {
   const { user, loading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && (!user || user.role !== USER_ROLES.HOTEL_ADMIN)) {
+    if (!loading && (!user || !ALLOWED_ROLES.includes(user.role))) {
       router.push('/login');
     }
   }, [user, loading, router]);

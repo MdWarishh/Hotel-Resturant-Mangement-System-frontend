@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiRequest } from '@/services/api';
+import { showStockWarnings } from '@/utils/stockWarnings';
 import PaymentSection from './PaymentSection';
 import { useAuth } from '@/context/AuthContext';
 import { USER_ROLES } from '@/utils/constants';
@@ -59,13 +60,14 @@ export default function CheckoutPage() {
       setProcessing(true);
 
       // ✅ FIXED: /checkout ki jagah /payment endpoint, aur field name 'mode' (backend jo expect karta hai)
-      await apiRequest(`/pos/orders/${orderId}/payment`, {
+      const res = await apiRequest(`/pos/orders/${orderId}/payment`, {
         method: 'PATCH',
         body: JSON.stringify({
           mode: paymentMode,
         }),
       });
 
+      showStockWarnings(res.data);
       router.replace('/hotel-admin/pos/orders');
     } catch (err) {
       setError(err.message || 'Checkout failed');

@@ -3,25 +3,16 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { apiRequest } from '@/services/api';
+import { API_BASE_URL } from '@/utils/constants';
 import {
   ArrowLeft, Loader2, Save, KeyRound, AlertCircle,
   CheckCircle2, Download, FileText, Upload, X
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-// ✅ Build correct CV download URL
-// DB stores:  "uploads/cv/1700000-123456.pdf"
-// API_URL =   "http://localhost:5000/api"
-// We need:    "http://localhost:5000/uploads/cv/1700000-123456.pdf"
-const getCvDownloadUrl = (cvUrl) => {
-  if (!cvUrl) return null;
-  const apiUrl  = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
-  // Remove /api suffix to get base server URL
-  const baseUrl = apiUrl.endsWith('/api') ? apiUrl.slice(0, -4) : apiUrl;
-  // Ensure single slash between base and path
-  const cleanPath = cvUrl.startsWith('/') ? cvUrl : `/${cvUrl}`;
-  return `${baseUrl}${cleanPath}`;
-};
+// CVs are private, so the link goes through the API with the login token
+const getCvDownloadUrl = (userId, token) =>
+  `${API_BASE_URL}/users/${userId}/cv?token=${encodeURIComponent(token || '')}`;
 
 export default function StaffDetailsPage() {
   const { id }    = useParams();
@@ -107,7 +98,7 @@ export default function StaffDetailsPage() {
 
   if (loading) return <div className="flex h-96 items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-teal-600" /></div>;
 
-  const cvDownloadUrl = getCvDownloadUrl(staff?.cvUrl);
+  const cvDownloadUrl = getCvDownloadUrl(id, token);
 
   return (
     <div className="max-w-4xl mx-auto py-8 px-4">

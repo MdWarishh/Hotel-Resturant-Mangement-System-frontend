@@ -141,8 +141,8 @@ export default function KitchenLayout({ children }) {
           <SidebarItem
             icon={<UtensilsCrossed size={20} />}
             label="Kitchen Orders"
-            active={pathname === '/kitchen' || pathname === '/kitchen/orders'}
-            onClick={() => router.push('/kitchen/orders')}
+            active={pathname === '/kitchen'}
+            onClick={() => router.push('/kitchen')}
           />
           {/* Add more kitchen-specific pages later */}
         </nav>

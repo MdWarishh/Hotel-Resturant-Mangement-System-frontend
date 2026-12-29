@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { apiRequest } from '@/services/api';
+import { showStockWarnings } from '@/utils/stockWarnings';
 import { CreditCard, Smartphone, Banknote, X, Loader2, CheckCircle2 } from 'lucide-react';
 
 export default function PaymentModal({ order, onClose, onSuccess }) {
@@ -38,6 +39,7 @@ export default function PaymentModal({ order, onClose, onSuccess }) {
       
       // Wait a moment to show success, then close
       setTimeout(() => {
+        showStockWarnings(response.data);
         onSuccess(response.data);
       }, 1200);
     } catch (err) {

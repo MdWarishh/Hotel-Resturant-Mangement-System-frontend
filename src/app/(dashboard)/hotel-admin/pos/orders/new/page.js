@@ -8,6 +8,7 @@ import CartSection from './CartSection';
 import SubmitOrder from './SubmitOrder';
 import PaymentModal from '@/components/cashier/PaymentModal';
 import { apiRequest } from '@/services/api';
+import { openOrderInvoice } from '@/utils/invoice';
 import { connectPOSSocket, disconnectPOSSocket } from '@/services/posSocket';
 import { UtensilsCrossed, Users, DoorOpen, AlertCircle, Loader2, Printer, ShoppingCart, Lock } from 'lucide-react';
 
@@ -220,7 +221,7 @@ function NewOrderContent({ onOrderSuccess, requirePayment = true }) {
     resetOrder();
     setShowPayment(false);
     if (onOrderSuccess) onOrderSuccess(orderData);
-    window.open(`/api/pos/orders/${orderData._id}/invoice/pdf`, '_blank');
+    openOrderInvoice((orderData?.order || orderData)._id);
     alert('Order placed successfully! Invoice opening...');
   };
 
