@@ -7,6 +7,14 @@ import { connectPOSSocket, disconnectPOSSocket } from '@/services/posSocket'
 import { Loader2, AlertCircle, Calendar, Download, RefreshCw, DollarSign, CheckCircle, Plus, Clock } from 'lucide-react'
 import { format } from 'date-fns'
 
+const getLocation = (order) => {
+  if (order.tableNumber) return `Table ${order.tableNumber}`
+  if (order.room) return `Room ${order.room.roomNumber || ''}`
+  return order.orderType === 'delivery' ? 'Delivery' : 'Takeaway'
+}
+
+const isSale = (order) => order.payment?.status === 'PAID' && order.status !== 'cancelled'
+
 export default function OrderHistoryPage() {
   const router = useRouter()
 
@@ -16,26 +24,23 @@ export default function OrderHistoryPage() {
 
   // Filters
   const [startDate, setStartDate] = useState(
-    new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0] // last 7 days
+    format(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd') // last 7 days
   )
-  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0])
+  const [endDate, setEndDate] = useState(format(new Date(), 'yyyy-MM-dd'))
 
   useEffect(() => {
     fetchHistory()
 
     const socket = connectPOSSocket()
 
-    // Backend already handles ready->served automatically
-    // Bas history refresh karo jab koi order complete ho
-    socket.on('order:updated', (updatedOrder) => {
-      if (['served', 'paid', 'settled', 'cancelled', 'ready'].includes(updatedOrder.status)) {
-        fetchHistory()
-      }
-    })
+    const events = ['order:created', 'order:updated', 'order:paid', 'order:completed']
+    const refresh = () => fetchHistory()
+    events.forEach((event) => socket.on(event, refresh))
 
-    socket.on('order:created', () => fetchHistory())
-
-    return () => disconnectPOSSocket()
+    return () => {
+      events.forEach((event) => socket.off(event, refresh))
+      disconnectPOSSocket()
+    }
   }, [startDate, endDate])
 
 // src/app/(dashboard)/cashier/history/page.js
@@ -45,18 +50,25 @@ const fetchHistory = async () => {
   setError(null)
 
   try {
-    // endDate ko end of day tak extend karo (23:59:59)
-    // Warna aaj ke orders miss ho jaate hain
-    const endDateFull = endDate + 'T23:59:59.999Z'
-
+    // Cashier ke local din ke hisaab se poora din
     const params = new URLSearchParams({
-      startDate,
-      endDate: endDateFull,
-      status: 'served,paid,settled,cancelled',
+      startDate: new Date(`${startDate}T00:00:00`).toISOString(),
+      endDate: new Date(`${endDate}T23:59:59.999`).toISOString(),
+      history: 'true',
+      limit: '100',
     })
 
-    const res = await apiRequest(`/pos/orders?${params.toString()}`)
-  const ordersArray = res.data && Array.isArray(res.data) ? res.data : (res.data?.orders || []);
+    // API ek baar mein max 100 deti hai, isliye saare pages laate hain (totals sahi rahein)
+    const ordersArray = []
+    let page = 1
+    let hasNext = true
+    while (hasNext) {
+      params.set('page', String(page))
+      const res = await apiRequest(`/pos/orders?${params.toString()}`)
+      ordersArray.push(...(res.data || []))
+      hasNext = Boolean(res.pagination?.hasNextPage)
+      page += 1
+    }
 
     // Use optional chaining to safely access the orders array
    const completedOrders = ordersArray.sort((a, b) => 
@@ -79,7 +91,7 @@ const fetchHistory = async () => {
     const rows = orders.map(o => [
       o.orderNumber || o._id.slice(-6),
       o.orderType,
-      o.tableNumber ? `Table ${o.tableNumber}` : o.room ? `Room ${o.room}` : 'Takeaway',
+      getLocation(o),
       o.pricing?.total || 0,
       o.status,
       format(new Date(o.updatedAt), 'dd MMM yyyy, HH:mm'),
@@ -112,6 +124,10 @@ const getStatusBadge = (status) => {
     </span>
   )
 }
+
+  // Cancelled aur unpaid orders revenue mein nahi ginte
+  const sales = orders.filter(isSale)
+  const revenue = sales.reduce((sum, o) => sum + (o.pricing?.total || 0), 0)
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900 p-4 sm:p-6 lg:p-8">
@@ -211,7 +227,7 @@ const getStatusBadge = (status) => {
                 <AlertCircle className="h-10 w-10 sm:h-12 sm:w-12 text-gray-400" />
               </div>
             </div>
-            <h3 className="text-lg sm:text-xl font-bold mb-2 text-gray-900 dark:text-white">No completed orders found</h3>
+            <h3 className="text-lg sm:text-xl font-bold mb-2 text-gray-900 dark:text-white">No orders found</h3>
             <p className="text-sm sm:text-base text-gray-500 dark:text-gray-400">
               Try adjusting the date range
             </p>
@@ -228,13 +244,13 @@ const getStatusBadge = (status) => {
                 <div>
                   <p className="text-xs sm:text-sm opacity-90 font-medium mb-1">Total Revenue</p>
                   <p className="text-2xl sm:text-3xl font-bold">
-                    ₹{orders.reduce((sum, o) => sum + (o.pricing?.total || 0), 0).toLocaleString()}
+                    ₹{revenue.toLocaleString()}
                   </p>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <p className="text-xs sm:text-sm opacity-90 font-medium mb-1">Avg Order Value</p>
                   <p className="text-2xl sm:text-3xl font-bold">
-                    ₹{orders.length > 0 ? Math.round(orders.reduce((sum, o) => sum + (o.pricing?.total || 0), 0) / orders.length).toLocaleString() : 0}
+                    ₹{sales.length > 0 ? Math.round(revenue / sales.length).toLocaleString() : 0}
                   </p>
                 </div>
               </div>
@@ -254,11 +270,7 @@ const getStatusBadge = (status) => {
                         #{order.orderNumber || order._id.slice(-6)}
                       </h3>
                       <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mt-1 font-medium">
-                        {order.tableNumber
-                          ? `Table ${order.tableNumber}`
-                          : order.room
-                          ? `Room ${order.room}`
-                          : 'Takeaway'}
+                        {getLocation(order)}
                       </p>
                     </div>
                     <div className="ml-2 flex-shrink-0">
@@ -283,7 +295,7 @@ const getStatusBadge = (status) => {
                   </div>
 
                   <div className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 font-medium">
-                    {order.items?.length || 0} items • Paid via {order.payment?.mode || 'Cash'}
+                    {order.items?.length || 0} items • {order.payment?.status === 'PAID' ? `Paid via ${order.payment.mode || 'Cash'}` : 'Unpaid'}
                   </div>
 
                   <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 text-right">
